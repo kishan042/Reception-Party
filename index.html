@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wedding Reception - 19 September 2026</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <!-- Top Navigation -->
+    <nav class="top-nav">
+        <div class="nav-container">
+            <div class="nav-logo">
+                <span class="logo-text">K&Y</span>
+            </div>
+            <div class="nav-links">
+                <a href="#" class="nav-link" id="nav-guests">Guests</a>
+                <a href="admin.html" class="nav-link" id="nav-admin">Admin</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Slideshow View -->
+    <section id="slideshow-view" class="view active">
+        <div class="slideshow-container">
+            <div class="slide active">
+                <img src="https://images.unsplash.com/photo-1761839257647-df30867afd54?q=80&w=2670&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDF8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D" alt="Welcome to our reception">
+            </div>
+            <div class="slide">
+                <img src="https://plus.unsplash.com/premium_photo-1765465308415-c955cfde6ef7?q=80&w=2274&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D" alt="Celebration">
+            </div>
+            <div class="slide">
+                <img src="https://images.unsplash.com/photo-1769614923544-1a147f778ea6?q=80&w=1367&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D" alt="Together">
+            </div>
+            <div class="slide">
+                <img src="https://images.unsplash.com/photo-1560745155-a978f7ef4d06?q=80&w=1287&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D" alt="Love">
+            </div>
+            <div class="slide">
+                <img src="https://images.unsplash.com/photo-1591969851586-adbbd4accf81?q=80&w=1287&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D" alt="Thank you">
+            </div>
+            <div class="slideshow-controls">
+                <button class="skip-btn">Continue</button>
+                <div class="slide-indicators"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Guest Lookup View -->
+    <section id="lookup-view" class="view">
+        <div class="lookup-container">
+            <!-- Tabs -->
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="find-invite">Find Your Invite</button>
+                <button class="tab-btn" data-tab="login">Login</button>
+            </div>
+            
+            <h1>Welcome</h1>
+
+            <!-- Find Your Invite Tab -->
+            <div id="find-invite-tab" class="tab-content active">
+                <p class="subtitle">Please enter your name to continue</p>
+                <form id="lookup-form">
+                    <div class="form-group">
+                        <input type="text" id="first-name" placeholder="First Name" required autocomplete="given-name">
+                    </div>
+                    <div class="form-group">
+                        <input type="text" id="surname" placeholder="Surname" required autocomplete="family-name">
+                    </div>
+                    <button type="submit" class="btn-primary">Find My Invitation</button>
+                </form>
+                <div id="lookup-error" class="error-message"></div>
+                <div id="lookup-no-match" class="no-match-message" style="display: none;">
+                    <p>We couldn't find your invitation in our records.</p>
+                    <p>Would you like to continue and submit your details for review?</p>
+                    <button type="button" id="continue-pending-btn" class="btn-secondary">Continue Anyway</button>
+                </div>
+                
+                <!-- Create Account Prompt (shown after successful lookup) -->
+                <div id="create-account-prompt" class="create-account-prompt" style="display: none;">
+                    <div class="success-message">
+                        <span class="success-icon">✓</span>
+                        <p>We found your invitation, <strong id="found-guest-name"></strong>!</p>
+                    </div>
+                    <p>Create an account for easier access next time:</p>
+                    <form id="create-account-form">
+                        <div class="form-group">
+                            <input type="email" id="create-email" placeholder="Email Address" required autocomplete="email">
+                        </div>
+                        <div class="form-group">
+                            <input type="password" id="create-password" placeholder="Create Password (min 6 chars)" required autocomplete="new-password" minlength="6">
+                        </div>
+                        <button type="submit" class="btn-primary">Create Account & Continue</button>
+                    </form>
+                    <button type="button" id="skip-account-btn" class="btn-link">Skip for now →</button>
+                    <div id="create-account-error" class="error-message"></div>
+                </div>
+            </div>
+
+            <!-- Login Tab -->
+            <div id="login-tab" class="tab-content">
+                <p class="subtitle">Login with your email and password</p>
+                <form id="login-form">
+                    <div class="form-group">
+                        <input type="email" id="login-email" placeholder="Email Address" required autocomplete="email">
+                    </div>
+                    <div class="form-group">
+                        <input type="password" id="login-password" placeholder="Password" required autocomplete="current-password">
+                    </div>
+                    <button type="submit" class="btn-primary">Login</button>
+                </form>
+                <p class="login-hint">Use the email and password you created when you first found your invitation.</p>
+                <div id="login-error" class="error-message"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- RSVP View -->
+    <section id="rsvp-view" class="view">
+        <div class="rsvp-container">
+            <h1>RSVP for <span id="family-name"></span></h1>
+            <p class="subtitle">Please confirm attendance and dietary requirements for each family member</p>
+            <div id="family-members-list"></div>
+            <button id="submit-rsvp" class="btn-primary">Submit RSVP</button>
+            <div id="rsvp-error" class="error-message"></div>
+        </div>
+    </section>
+
+    <!-- Pending Submission View -->
+    <section id="pending-view" class="view">
+        <div class="pending-container">
+            <h1>Submit Your Details</h1>
+            <div class="status-badge pending">Status: In Review</div>
+            <p class="info-text">We'll review your submission and get back to you soon.</p>
+            <form id="pending-form">
+                <div class="form-section">
+                    <h2>Your Information</h2>
+                    <div class="form-group">
+                        <input type="text" id="pending-first-name" placeholder="First Name" required>
+                    </div>
+                    <div class="form-group">
+                        <input type="text" id="pending-surname" placeholder="Surname" required>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h2>Family Members</h2>
+                    <div id="pending-members-list">
+                        <!-- Dynamically generated member cards -->
+                    </div>
+                    <button type="button" id="add-member-btn" class="btn-secondary">+ Add Family Member</button>
+                </div>
+
+                <button type="submit" id="submit-pending" class="btn-primary">Submit for Review</button>
+                <div id="pending-error" class="error-message"></div>
+            </form>
+        </div>
+    </section>
+
+    <!-- Details View -->
+    <section id="details-view" class="view">
+        <div class="details-container">
+            <h1>Your Reception Details</h1>
+            
+            <!-- Pending Status (if applicable) -->
+            <div id="pending-status-section" style="display: none;">
+                <div class="status-badge pending">In Review</div>
+                <p class="info-text">Thank you for your submission. We're reviewing your details and will update you soon.</p>
+            </div>
+
+            <!-- Event Information -->
+            <div class="event-info">
+                <h2>Event Information</h2>
+                <div class="info-item">
+                    <strong>Date:</strong> 19 September 2026
+                </div>
+                <div class="info-item">
+                    <strong>Venue:</strong> Froyal Park
+                </div>
+            </div>
+
+            <!-- Parking Information -->
+            <div class="parking-info">
+                <h2>Parking</h2>
+                <p id="parking-instructions">Parking is available on-site. Please follow the signs to the designated parking area.</p>
+            </div>
+
+            <!-- RSVP Summary -->
+            <div class="rsvp-summary">
+                <h2>Your RSVP</h2>
+                <div id="rsvp-summary-content"></div>
+            </div>
+
+            <!-- Room Allocation -->
+            <div class="room-info" id="room-allocation" style="display: none;">
+                <h2>Accommodation</h2>
+                <p>A room has been allocated for your family. Details will be sent separately.</p>
+            </div>
+
+            <!-- Special Notes -->
+            <div class="special-notes" id="special-notes" style="display: none;">
+                <h2>Special Notes</h2>
+                <p id="special-notes-content"></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Loading Spinner -->
+    <div id="loading-spinner" class="loading-spinner" style="display: none;">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/config.js"></script>
+    <script src="js/supabase.js"></script>
+    <script src="js/slideshow.js"></script>
+    <script src="js/guest-lookup.js"></script>
+    <script src="js/pending-submission.js"></script>
+    <script src="js/rsvp.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
