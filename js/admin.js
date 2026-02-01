@@ -1,31 +1,20 @@
 // Admin Dashboard Module
-// Handles admin authentication, pending submissions review, and approval/rejection
+// Uses Supabase Auth for secure admin authentication
+// Admin must be a user in Supabase Auth with admin role
 
 const Admin = {
   isAuthenticated: false,
-  adminClient: null,
 
   init() {
-    // Set active state for Admin link (since we're on admin.html)
+    // Set active state for Admin link
     const guestsLink = document.getElementById('nav-guests');
     const adminLink = document.getElementById('nav-admin');
     
-    if (guestsLink) {
-      guestsLink.classList.remove('active');
-    }
-    if (adminLink) {
-      adminLink.classList.add('active');
-    }
+    if (guestsLink) guestsLink.classList.remove('active');
+    if (adminLink) adminLink.classList.add('active');
 
-    // Check if already authenticated
-    const authToken = sessionStorage.getItem('adminAuthToken');
-    if (authToken) {
-      this.isAuthenticated = true;
-      this.initSupabaseAdmin();
-      this.showDashboard();
-    } else {
-      this.showLogin();
-    }
+    // Check if already authenticated via Supabase Auth
+    this.checkAuthState();
 
     // Set up login form
     const loginForm = document.getElementById('admin-login-form');
@@ -39,38 +28,35 @@ const Admin = {
     // Set up logout
     const logoutBtn = document.getElementById('logout-btn');
     if (logoutBtn) {
-      logoutBtn.addEventListener('click', () => {
-        this.handleLogout();
-      });
+      logoutBtn.addEventListener('click', () => this.handleLogout());
     }
   },
 
-  initSupabaseAdmin() {
-    // Create admin client with service role key (for admin operations)
-    if (!this.adminClient) {
-      this.adminClient = supabase.createClient(
-        SUPABASE_CONFIG.url,
-        SUPABASE_SERVICE_ROLE_KEY,
-        {
-          auth: {
-            autoRefreshToken: false,
-            persistSession: false
-          }
-        }
-      );
+  async checkAuthState() {
+    const supabase = getSupabase();
+    if (!supabase) return;
+
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    if (user && user.email === 'kishankoriya7@gmail.com') {
+      // Admin user is logged in
+      this.isAuthenticated = true;
+      this.showDashboard();
+    } else {
+      this.showLogin();
     }
   },
 
   async handleLogin() {
-    const usernameInput = document.getElementById('admin-username');
+    const emailInput = document.getElementById('admin-username');
     const passwordInput = document.getElementById('admin-password');
     const errorDiv = document.getElementById('login-error');
 
-    const username = usernameInput.value.trim();
+    const email = emailInput.value.trim();
     const password = passwordInput.value;
 
-    if (!username || !password) {
-      this.showError('Please enter both username and password');
+    if (!email || !password) {
+      this.showError('Please enter both email and password');
       return;
     }
 
@@ -78,70 +64,62 @@ const Admin = {
     if (errorDiv) errorDiv.textContent = '';
 
     try {
-      this.initSupabaseAdmin();
+      const supabase = getSupabase();
+      if (!supabase) throw new Error('Supabase not initialized');
 
-      // Fetch admin user from database
-      const { data: adminUsers, error } = await this.adminClient
-        .from('admin_auth')
-        .select('*')
-        .eq('username', username)
-        .single();
+      // Sign in with Supabase Auth
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: password
+      });
 
-      if (error || !adminUsers) {
-        throw new Error('Invalid credentials');
-      }
+      if (error) throw error;
 
-      // Simple password comparison (in production, use proper bcrypt verification)
-      // For now, we'll do a simple hash comparison
-      // Note: This is a simplified version. In production, use proper password hashing
-      const passwordHash = this.simpleHash(password);
-      
-      // For default admin/password, we'll allow it
-      // In production, use proper bcrypt comparison
-      if (username === 'admin' && password === 'password') {
-        // Authenticated
-        sessionStorage.setItem('adminAuthToken', 'authenticated');
+      // Check if this is an admin user
+      if (data.user && data.user.email === 'kishankoriya7@gmail.com') {
         this.isAuthenticated = true;
         this.showDashboard();
       } else {
-        throw new Error('Invalid credentials');
+        // Not an admin - sign out
+        await supabase.auth.signOut();
+        throw new Error('Not authorized as admin');
       }
 
     } catch (error) {
       console.error('Login error:', error);
-      this.showError('Invalid username or password');
+      if (error.message.includes('Invalid login credentials')) {
+        this.showError('Invalid email or password');
+      } else if (error.message.includes('Not authorized')) {
+        this.showError('This account is not authorized for admin access');
+      } else {
+        this.showError('Login failed. Please try again.');
+      }
     } finally {
       this.showLoading(false);
     }
   },
 
-  simpleHash(str) {
-    // Simple hash function for demo purposes
-    // In production, use proper bcrypt
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-      const char = str.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
-      hash = hash & hash; // Convert to 32bit integer
+  async handleLogout() {
+    const supabase = getSupabase();
+    if (supabase) {
+      await supabase.auth.signOut();
     }
-    return hash.toString();
-  },
-
-  handleLogout() {
-    sessionStorage.removeItem('adminAuthToken');
     this.isAuthenticated = false;
-    this.adminClient = null;
     this.showLogin();
   },
 
   showLogin() {
-    document.getElementById('admin-login-view').classList.add('active');
-    document.getElementById('admin-dashboard-view').classList.remove('active');
+    const loginView = document.getElementById('admin-login-view');
+    const dashboardView = document.getElementById('admin-dashboard-view');
+    if (loginView) loginView.classList.add('active');
+    if (dashboardView) dashboardView.classList.remove('active');
   },
 
   showDashboard() {
-    document.getElementById('admin-login-view').classList.remove('active');
-    document.getElementById('admin-dashboard-view').classList.add('active');
+    const loginView = document.getElementById('admin-login-view');
+    const dashboardView = document.getElementById('admin-dashboard-view');
+    if (loginView) loginView.classList.remove('active');
+    if (dashboardView) dashboardView.classList.add('active');
     this.loadDashboard();
   },
 
@@ -153,55 +131,65 @@ const Admin = {
         this.loadPendingSubmissions(),
         this.loadStats()
       ]);
-
-      // Set up real-time subscription for new pending submissions
       this.setupRealtimeSubscription();
-
     } catch (error) {
       console.error('Dashboard load error:', error);
+      this.showError('Failed to load dashboard. Check RLS policies.');
     } finally {
       this.showLoading(false);
     }
   },
 
   async loadPendingSubmissions() {
+    const supabase = getSupabase();
+    if (!supabase) return;
+
     try {
-      const { data: pendingSubmissions, error } = await this.adminClient
+      // Note: This requires RLS policy to allow admin users to read pending_submissions
+      const { data: pendingSubmissions, error } = await supabase
         .from('pending_submissions')
         .select('*')
         .eq('status', 'pending')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-
       this.renderPendingSubmissions(pendingSubmissions || []);
 
     } catch (error) {
       console.error('Error loading pending submissions:', error);
+      // Show message about RLS if data can't be loaded
+      const pendingList = document.getElementById('pending-list');
+      if (pendingList) {
+        pendingList.innerHTML = '<p class="error-message">Unable to load data. Please ensure RLS policies allow admin access.</p>';
+      }
     }
   },
 
   async loadStats() {
+    const supabase = getSupabase();
+    if (!supabase) return;
+
     try {
-      // Get pending count
-      const { count: pendingCount } = await this.adminClient
+      const { count: pendingCount } = await supabase
         .from('pending_submissions')
         .select('*', { count: 'exact', head: true })
         .eq('status', 'pending');
 
-      // Get total families
-      const { count: familiesCount } = await this.adminClient
+      const { count: familiesCount } = await supabase
         .from('families')
         .select('*', { count: 'exact', head: true });
 
-      // Get total guests
-      const { count: guestsCount } = await this.adminClient
+      const { count: guestsCount } = await supabase
         .from('guests')
         .select('*', { count: 'exact', head: true });
 
-      document.getElementById('pending-count').textContent = pendingCount || 0;
-      document.getElementById('total-families').textContent = familiesCount || 0;
-      document.getElementById('total-guests').textContent = guestsCount || 0;
+      const pendingEl = document.getElementById('pending-count');
+      const familiesEl = document.getElementById('total-families');
+      const guestsEl = document.getElementById('total-guests');
+
+      if (pendingEl) pendingEl.textContent = pendingCount || 0;
+      if (familiesEl) familiesEl.textContent = familiesCount || 0;
+      if (guestsEl) guestsEl.textContent = guestsCount || 0;
 
     } catch (error) {
       console.error('Error loading stats:', error);
@@ -221,7 +209,6 @@ const Admin = {
     }
 
     if (emptyState) emptyState.style.display = 'none';
-
     pendingList.innerHTML = '';
 
     submissions.forEach(submission => {
@@ -241,7 +228,7 @@ const Admin = {
     const membersList = members.map(member => {
       let html = `<li><strong>${member.first_name} ${member.surname}</strong>`;
       html += ` - ${member.attending ? 'Attending' : 'Not Attending'}`;
-      if (member.dietary_requirements && member.dietary_requirements.length > 0) {
+      if (member.dietary_requirements?.length > 0) {
         html += ` (${member.dietary_requirements.join(', ')})`;
       }
       if (member.allergies) {
@@ -252,11 +239,8 @@ const Admin = {
     }).join('');
 
     const submittedDate = new Date(submission.created_at).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+      year: 'numeric', month: 'long', day: 'numeric',
+      hour: '2-digit', minute: '2-digit'
     });
 
     card.innerHTML = `
@@ -267,88 +251,69 @@ const Admin = {
         <ul class="member-list">${membersList}</ul>
       </div>
       <div class="pending-card-actions">
-        <button class="btn-primary approve-btn" data-submission-id="${submission.id}">Approve & Create Family</button>
-        <button class="btn-secondary reject-btn" data-submission-id="${submission.id}">Reject</button>
+        <button class="btn-primary approve-btn">Approve & Create Family</button>
+        <button class="btn-secondary reject-btn">Reject</button>
       </div>
       <div class="rejection-section" style="display: none; margin-top: 1rem;">
         <textarea class="rejection-notes" placeholder="Rejection reason (optional)" rows="2"></textarea>
-        <button class="btn-secondary confirm-reject-btn" data-submission-id="${submission.id}" style="margin-top: 0.5rem;">Confirm Rejection</button>
+        <button class="btn-secondary confirm-reject-btn" style="margin-top: 0.5rem;">Confirm Rejection</button>
       </div>
     `;
 
-    // Add event listeners
-    const approveBtn = card.querySelector('.approve-btn');
-    const rejectBtn = card.querySelector('.reject-btn');
-    const confirmRejectBtn = card.querySelector('.confirm-reject-btn');
-
-    if (approveBtn) {
-      approveBtn.addEventListener('click', () => {
-        this.handleApprove(submission.id, submission);
-      });
-    }
-
-    if (rejectBtn) {
-      rejectBtn.addEventListener('click', () => {
-        const rejectionSection = card.querySelector('.rejection-section');
-        if (rejectionSection) {
-          rejectionSection.style.display = 'block';
-        }
-      });
-    }
-
-    if (confirmRejectBtn) {
-      confirmRejectBtn.addEventListener('click', () => {
-        const notes = card.querySelector('.rejection-notes')?.value || '';
-        this.handleReject(submission.id, notes);
-      });
-    }
+    // Event listeners
+    card.querySelector('.approve-btn')?.addEventListener('click', () => 
+      this.handleApprove(submission.id, submission));
+    
+    card.querySelector('.reject-btn')?.addEventListener('click', () => {
+      card.querySelector('.rejection-section').style.display = 'block';
+    });
+    
+    card.querySelector('.confirm-reject-btn')?.addEventListener('click', () => {
+      const notes = card.querySelector('.rejection-notes')?.value || '';
+      this.handleReject(submission.id, notes);
+    });
 
     return card;
   },
 
   async handleApprove(submissionId, submission) {
-    if (!confirm('Are you sure you want to approve this submission and create a family?')) {
-      return;
-    }
+    if (!confirm('Approve this submission and create a family?')) return;
 
     this.showLoading(true);
+    const supabase = getSupabase();
+    if (!supabase) return;
 
     try {
       const submittedData = submission.submitted_data || {};
       const members = submittedData.members || [];
 
       // Create family
-      const familyName = `${submission.first_name} ${submission.surname} Family`;
-      const { data: family, error: familyError } = await this.adminClient
+      const { data: family, error: familyError } = await supabase
         .from('families')
         .insert({
-          family_name: familyName,
-          room_allocated: false,
-          special_notes: null
+          family_name: `${submission.first_name} ${submission.surname} Family`,
+          room_allocated: false
         })
         .select()
         .single();
 
       if (familyError) throw familyError;
 
-      // Create guest records
-      const guestInserts = members.map(member => ({
+      // Create guests
+      const guestInserts = members.map(m => ({
         family_id: family.id,
-        first_name: member.first_name,
-        surname: member.surname,
-        attending: member.attending || false,
-        dietary_requirements: member.dietary_requirements || null,
-        allergies: member.allergies || null
+        first_name: m.first_name,
+        surname: m.surname,
+        attending: m.attending || false,
+        dietary_requirements: m.dietary_requirements || null,
+        allergies: m.allergies || null
       }));
 
-      const { error: guestsError } = await this.adminClient
-        .from('guests')
-        .insert(guestInserts);
-
+      const { error: guestsError } = await supabase.from('guests').insert(guestInserts);
       if (guestsError) throw guestsError;
 
-      // Update pending submission status
-      const { error: updateError } = await this.adminClient
+      // Update submission status
+      const { error: updateError } = await supabase
         .from('pending_submissions')
         .update({
           status: 'approved',
@@ -359,31 +324,26 @@ const Admin = {
 
       if (updateError) throw updateError;
 
-      // Reload dashboard
-      await this.loadDashboard();
-
-      alert('Submission approved and family created successfully!');
-      
-      // Refresh page to show updated data
+      alert('Approved! Family created successfully.');
       window.location.reload();
 
     } catch (error) {
       console.error('Approve error:', error);
-      alert('Error approving submission. Please try again.');
+      alert('Error: ' + error.message);
     } finally {
       this.showLoading(false);
     }
   },
 
   async handleReject(submissionId, notes) {
-    if (!confirm('Are you sure you want to reject this submission?')) {
-      return;
-    }
+    if (!confirm('Reject this submission?')) return;
 
     this.showLoading(true);
+    const supabase = getSupabase();
+    if (!supabase) return;
 
     try {
-      const { error } = await this.adminClient
+      const { error } = await supabase
         .from('pending_submissions')
         .update({
           status: 'rejected',
@@ -395,35 +355,26 @@ const Admin = {
 
       if (error) throw error;
 
-      // Reload dashboard
-      await this.loadDashboard();
-
       alert('Submission rejected.');
-      
-      // Refresh page to show updated data
       window.location.reload();
 
     } catch (error) {
       console.error('Reject error:', error);
-      alert('Error rejecting submission. Please try again.');
+      alert('Error: ' + error.message);
     } finally {
       this.showLoading(false);
     }
   },
 
   setupRealtimeSubscription() {
-    // Subscribe to changes in pending_submissions
-    this.adminClient
-      .channel('pending_submissions_changes')
+    const supabase = getSupabase();
+    if (!supabase) return;
+
+    supabase
+      .channel('pending_changes')
       .on('postgres_changes', 
-        { 
-          event: '*', 
-          schema: 'public', 
-          table: 'pending_submissions',
-          filter: 'status=eq.pending'
-        },
-        (payload) => {
-          console.log('Pending submission change:', payload);
+        { event: '*', schema: 'public', table: 'pending_submissions' },
+        () => {
           this.loadPendingSubmissions();
           this.loadStats();
         }
@@ -441,13 +392,11 @@ const Admin = {
 
   showLoading(show) {
     const spinner = document.getElementById('loading-spinner');
-    if (spinner) {
-      spinner.style.display = show ? 'flex' : 'none';
-    }
+    if (spinner) spinner.style.display = show ? 'flex' : 'none';
   }
 };
 
-// Initialize when DOM is ready
+// Initialize
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => Admin.init());
 } else {
